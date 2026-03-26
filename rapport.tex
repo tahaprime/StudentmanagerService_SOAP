@@ -1,0 +1,275 @@
+% !TEX program = pdflatex
+\documentclass[12pt,a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{margin=2cm}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{parskip}
+\usepackage{tikz}
+
+% ── Couleurs ──────────────────────────────────────────────────────────────────
+\definecolor{primary}{HTML}{1A237E}
+\definecolor{accent}{HTML}{0288D1}
+\definecolor{lightbg}{HTML}{F5F7FA}
+\definecolor{codebg}{HTML}{F8F8F8}
+\definecolor{codeframe}{HTML}{DDDDDD}
+\definecolor{tableheader}{HTML}{E3F2FD}
+
+% ── Hyperliens sans rectangles rouges ─────────────────────────────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primary,
+    urlcolor=accent,
+    citecolor=primary,
+    pdfborder={0 0 0}          % supprime tout rectangle
+}
+
+% ── En-tête / Pied de page ───────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{primary}{\textbf{Service SOAP – Gestion des Étudiants}}}
+\fancyhead[R]{\small\textcolor{gray}{Spring Boot}}
+\fancyfoot[C]{\thepage}
+
+% ── Titres modernes ──────────────────────────────────────────────────────────
+\titleformat{\section}
+  {\Large\bfseries\color{primary}}{\thesection.}{0.5em}{}[\vspace{-0.3em}\textcolor{accent}{\rule{\linewidth}{0.8pt}}]
+\titleformat{\subsection}
+  {\large\bfseries\color{primary!80}}{\thesubsection.}{0.4em}{}
+
+% ── Listings – style code ────────────────────────────────────────────────────
+\lstset{
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{codeframe},
+    basicstyle=\ttfamily\footnotesize,
+    keywordstyle=\bfseries\color{primary},
+    commentstyle=\itshape\color{gray},
+    stringstyle=\color{accent},
+    breaklines=true,
+    showstringspaces=false,
+    tabsize=2,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=6pt,
+    belowskip=4pt
+}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ── Page de garde intégrée (compacte) ────────────────────────────────────────
+\begin{center}
+    \vspace*{0.5cm}
+    {\Huge\bfseries\color{primary}Rapport de TP\par}
+    \vspace{0.3cm}
+    {\LARGE\color{accent}Implémentation d'un Service Web SOAP\\avec Spring Boot\par}
+    \vspace{0.6cm}
+    \begin{tikzpicture}
+        \draw[accent, line width=1.5pt] (0,0) -- (12,0);
+    \end{tikzpicture}
+    \vspace{0.4cm}
+
+    \renewcommand{\arraystretch}{1.3}
+    \begin{tabular}{r l}
+        \textbf{Module}   & Services Web \\
+        \textbf{Réalisé par} & Taha HOUMMADI \\
+        \textbf{Framework}  & Spring Boot 4.0 – Spring WS \\
+        \textbf{Date}       & Mars 2026 \\
+    \end{tabular}
+\end{center}
+\vspace{0.4cm}
+
+% ── 1. Introduction ──────────────────────────────────────────────────────────
+\section{Introduction}
+
+Ce rapport présente la réalisation d'un service web \textbf{SOAP} avec \textbf{Spring Boot}
+permettant la gestion d'étudiants. Le service expose trois opérations :
+\begin{itemize}[nosep]
+    \item \textbf{Ajouter} un étudiant (\texttt{addStudent}) ;
+    \item \textbf{Consulter} un étudiant par son identifiant (\texttt{getStudentById}) ;
+    \item \textbf{Lister} l'ensemble des étudiants (\texttt{getAllStudents}).
+\end{itemize}
+
+Les données sont persistées dans une base \textbf{H2} en mémoire via \textbf{Spring Data JPA}.
+
+% ── 2. Architecture & Technologies ──────────────────────────────────────────
+\section{Architecture et Technologies}
+
+\subsection{Stack technique}
+
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{lX}
+    \toprule
+    \rowcolor{tableheader}
+    \textbf{Composant} & \textbf{Technologie} \\
+    \midrule
+    Framework       & Spring Boot 4.0.3 \\
+    SOAP            & Spring Web Services (Spring-WS) \\
+    Persistance     & Spring Data JPA + Hibernate \\
+    Base de données & H2 (in-memory) \\
+    Build           & Maven \\
+    Langage         & Java 17 \\
+    \bottomrule
+\end{tabularx}
+
+\subsection{Structure du projet}
+
+Le projet suit une architecture en couches classique :
+
+\begin{lstlisting}[language={},title={\small Arborescence}]
+src/main/java/com/tahableu/studentmanagerservice_soap/
+  +-- config/
+  |     WebServiceConfig.java       // Config SOAP & WSDL
+  +-- student/
+  |     Student.java                // Entite JPA
+  |     StudentRepository.java      // Interface Spring Data
+  |     StudentService.java         // Logique metier
+  |     StudentEndpoint.java        // Endpoint SOAP
+src/main/resources/
+  +-- students.xsd                  // Contrat XSD
+  +-- application.properties        // Config H2 / JPA
+\end{lstlisting}
+
+% ── 3. Implémentation ───────────────────────────────────────────────────────
+\section{Implémentation}
+
+\subsection{Contrat SOAP – Schéma XSD}
+
+Le contrat est défini dans \texttt{students.xsd}. Il décrit le type \texttt{StudentType}
+ainsi que les messages requête/réponse pour chaque opération :
+
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{llX}
+    \toprule
+    \rowcolor{tableheader}
+    \textbf{Opération} & \textbf{Requête} & \textbf{Réponse} \\
+    \midrule
+    Ajouter     & \texttt{addStudentRequest}      & \texttt{addStudentResponse} (student) \\
+    Consulter   & \texttt{getStudentByIdRequest}   & \texttt{getStudentByIdResponse} (student) \\
+    Lister      & \texttt{getAllStudentsRequest}    & \texttt{getAllStudentsResponse} (student*) \\
+    \bottomrule
+\end{tabularx}
+
+\vspace{0.2cm}
+Le WSDL est généré automatiquement par Spring-WS à partir de ce schéma et est
+accessible à l'URL \texttt{/ws/students.wsdl}.
+
+\subsection{Entité JPA – \texttt{Student}}
+
+L'entité représente un étudiant en base de données :
+
+\begin{lstlisting}[language=Java,title={\small Student.java}]
+@Entity
+public class Student {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private String name;
+    private String email;
+}
+\end{lstlisting}
+
+Le \texttt{StudentRepository} étend \texttt{JpaRepository<Student, Long>} pour fournir
+les opérations CRUD sans code supplémentaire.
+
+\subsection{Couche Service}
+
+La classe \texttt{StudentService} encapsule la logique métier et utilise le repository
+pour effectuer les opérations de persistance :
+\begin{itemize}[nosep]
+    \item \texttt{addStudent(name, email)} – crée et sauvegarde un nouvel étudiant ;
+    \item \texttt{findById(id)} – retourne un \texttt{Optional<Student>} ;
+    \item \texttt{findAll()} – retourne la liste complète.
+\end{itemize}
+
+\subsection{Endpoint SOAP}
+
+La classe \texttt{StudentEndpoint}, annotée \texttt{@Endpoint}, traite les messages SOAP
+entrants. Chaque méthode est associée à une opération via \texttt{@PayloadRoot} :
+
+\begin{lstlisting}[language=Java,title={\small StudentEndpoint.java (extrait)}]
+@PayloadRoot(namespace = NAMESPACE_URI,
+             localPart = "addStudentRequest")
+@ResponsePayload
+public Source addStudent(@RequestPayload Element request) {
+    String name  = childValue(request, "name");
+    String email = childValue(request, "email");
+    Student saved = studentService.addStudent(name, email);
+    // Construction du DOM XML de reponse
+    Document doc = newDocument("addStudentResponse");
+    doc.getDocumentElement()
+       .appendChild(studentElement(doc, saved));
+    return new DOMSource(doc);
+}
+\end{lstlisting}
+
+Les réponses XML sont construites via l'API DOM et retournées sous forme de
+\texttt{DOMSource}, respectant le namespace \texttt{http://tahableu.com/studentmanager/ws}.
+
+\subsection{Configuration SOAP – \texttt{WebServiceConfig}}
+
+La configuration Spring-WS repose sur trois beans :
+
+\begin{enumerate}[nosep]
+    \item \textbf{MessageDispatcherServlet} – enregistré sur \texttt{/ws/*}, il route les
+          requêtes SOAP vers les endpoints ;
+    \item \textbf{DefaultWsdl11Definition} – génère le WSDL à partir du XSD ;
+    \item \textbf{XsdSchema} – charge le fichier \texttt{students.xsd} depuis le classpath.
+\end{enumerate}
+
+\subsection{Configuration H2 et JPA}
+
+\begin{lstlisting}[title={\small application.properties}]
+spring.datasource.url=jdbc:h2:mem:studentsdb
+spring.datasource.driverClassName=org.h2.Driver
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.h2.console.enabled=true
+spring.h2.console.path=/h2-console
+\end{lstlisting}
+
+La console H2 est accessible à \texttt{http://localhost:8080/h2-console} pour
+visualiser les données en cours d'exécution.
+
+% ── 4. Tests ─────────────────────────────────────────────────────────────────
+\section{Tests}
+
+Des tests d'intégration ont été réalisés avec \textbf{JUnit 5} et \texttt{TestRestTemplate}.
+Chaque test envoie une enveloppe SOAP sur le port HTTP et vérifie la réponse XML :
+
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{lX}
+    \toprule
+    \rowcolor{tableheader}
+    \textbf{Test} & \textbf{Vérification} \\
+    \midrule
+    \texttt{addStudentStoresStudent}  & Le nom et l'email apparaissent dans la réponse ; la base contient 1 enregistrement. \\
+    \texttt{getStudentByIdReturns}    & L'id, le nom et l'email correspondent à l'étudiant inséré. \\
+    \texttt{getAllStudentsReturnsAll}  & La réponse contient les deux étudiants préalablement insérés. \\
+    \bottomrule
+\end{tabularx}
+
+% ── 5. Conclusion ────────────────────────────────────────────────────────────
+\section{Conclusion}
+
+Ce TP a permis de mettre en œuvre un service web SOAP complet avec Spring Boot,
+couvrant l'ensemble du cycle : définition du contrat XSD, configuration de
+Spring-WS, implémentation de l'endpoint, persistance JPA/H2 et tests
+d'intégration. Le WSDL généré automatiquement permet à tout client SOAP
+(SoapUI, Postman, etc.) de consommer le service sans configuration manuelle.
+
+\end{document}
+
